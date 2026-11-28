@@ -1,292 +1,169 @@
 import streamlit as st
 import pandas as pd
 import plotly.graph_objects as go
-
-from market_data import load_stock_list, get_market_snapshot, get_price_history
+from market_data import load_stock_list, search_swedish_stocks, get_market_snapshot, get_price_history
+from news_data import get_market_news, get_company_news
 from database import init_db, get_note, save_note
 
-st.set_page_config(
-    page_title="BörsRadar",
-    page_icon="📉",
-    layout="wide",
-    initial_sidebar_state="collapsed",
-)
-
-# Dark terminal-inspired theme. The notes area is black with green text.
+st.set_page_config(page_title="BörsRadar", page_icon="📉", layout="wide")
 st.markdown("""
 <style>
-:root {
-    --bg: #080d14;
-    --panel: #0e1721;
-    --panel2: #111d29;
-    --line: #203344;
-    --text: #dce8e5;
-    --muted: #82969a;
-    --green: #45f58a;
-    --red: #ff657a;
-}
-.stApp { background: var(--bg); color: var(--text); }
-[data-testid="stHeader"] { background: rgba(8,13,20,.96); }
-[data-testid="stToolbar"] { right: 1rem; }
-[data-testid="stSidebar"] {
-    background: #080e15;
-    border-right: 1px solid var(--line);
-}
-[data-testid="stSidebar"] > div:first-child { background: #080e15; }
-h1,h2,h3 { color: #e5f1ed !important; letter-spacing: -.025em; }
-p, label, .stMarkdown { color: var(--text); }
-small, .muted { color: var(--muted) !important; }
-[data-testid="stMetric"] {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 14px 16px;
-}
-[data-testid="stMetricLabel"] { color: var(--muted) !important; }
-[data-testid="stMetricValue"] { color: #e7f2ef !important; }
-.stButton > button, .stDownloadButton > button {
-    background: #14251f !important;
-    color: var(--green) !important;
-    border: 1px solid #28513d !important;
-    border-radius: 9px !important;
-    font-weight: 650 !important;
-}
-.stButton > button:hover, .stDownloadButton > button:hover {
-    background: #1a3428 !important;
-    border-color: var(--green) !important;
-}
-div[data-baseweb="select"] > div,
-div[data-baseweb="input"] > div,
-div[data-baseweb="textarea"] > div {
-    background: #0d1720 !important;
-    border: 1px solid #263d4c !important;
-    color: #e5f1ed !important;
-    border-radius: 8px !important;
-}
-div[data-baseweb="select"] * { color: #e5f1ed !important; }
-input, textarea { color: #e5f1ed !important; }
-textarea {
-    background: #020604 !important;
-    color: #45f58a !important;
-    caret-color: #45f58a !important;
-    font-family: Consolas, monospace !important;
-    border: 1px solid #214b35 !important;
-}
-[data-testid="stTextArea"] textarea {
-    background: #020604 !important;
-    color: #45f58a !important;
-    caret-color: #45f58a !important;
-    font-family: Consolas, monospace !important;
-}
-[data-testid="stDataFrame"] {
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    overflow: hidden;
-}
-hr { border-color: var(--line) !important; }
-.hero {
-    background: linear-gradient(110deg, #101d28, #0b131c 70%);
-    border: 1px solid #203344;
-    border-radius: 15px;
-    padding: 20px 24px;
-    margin-bottom: 18px;
-}
-.eyebrow {
-    color: #45f58a;
-    font-family: Consolas, monospace;
-    font-size: 11px;
-    letter-spacing: .16em;
-}
-.hero-sub { color: #82969a; margin: 6px 0 0 0; }
-.section-note { color: #82969a; font-size: 13px; }
+:root{--bg:#070c12;--panel:#0d151e;--line:#20313e;--text:#dce8e5;--green:#42f58a;--red:#ff667a}
+.stApp{background:var(--bg);color:var(--text)}
+[data-testid="stHeader"]{background:rgba(7,12,18,.98)}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div:first-child{background:#080e14;border-right:1px solid var(--line)}
+h1,h2,h3{color:#e5efeb!important}
+[data-testid="stMetric"]{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:13px}
+[data-testid="stMetricLabel"]{color:#83969b!important}
+[data-testid="stMetricValue"]{color:#e5efeb!important}
+.stButton>button,.stFormSubmitButton>button,.stDownloadButton>button,
+button[kind="primary"],button[kind="secondary"],[data-testid^="stBaseButton"]{
+ background:#10231a!important;color:#42f58a!important;border:1px solid #28543c!important;
+ border-radius:8px!important;box-shadow:none!important;font-weight:650!important}
+.stButton>button:hover,.stFormSubmitButton>button:hover,[data-testid^="stBaseButton"]:hover{
+ background:#173326!important;border-color:#42f58a!important;color:#72ffab!important}
+div[data-baseweb="select"]>div,div[data-baseweb="input"]>div,div[data-baseweb="textarea"]>div{
+ background:#0b141c!important;border:1px solid #263b49!important;color:#e4efeb!important;border-radius:8px!important}
+div[data-baseweb="select"] *{color:#e4efeb!important}
+[data-testid="stTextArea"] textarea{background:#020604!important;color:#42f58a!important;
+ -webkit-text-fill-color:#42f58a!important;caret-color:#42f58a!important;
+ font-family:Consolas,monospace!important;border:1px solid #24533a!important}
+[data-testid="stTextArea"] textarea::placeholder{color:#4c8062!important;-webkit-text-fill-color:#4c8062!important}
+[data-testid="stDataFrame"]{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+[role="listbox"],[role="option"],[data-baseweb="popover"]>div{background:#0d151e!important;color:#e4efeb!important}
+hr{border-color:var(--line)!important}
+.hero{background:linear-gradient(110deg,#101d27,#0a121a);border:1px solid #20313e;border-radius:14px;padding:20px 23px;margin-bottom:16px}
+.eyebrow,.news-date{color:#42f58a;font:11px Consolas,monospace;letter-spacing:.12em}
+.subtle{color:#83969b;font-size:13px}
+.news-card{background:#0d151e;border:1px solid #20313e;border-radius:10px;padding:13px 15px;margin:8px 0}
 </style>
 """, unsafe_allow_html=True)
 
 init_db()
 stocks = load_stock_list()
-if stocks.empty:
-    st.error("stocks.csv innehåller inga aktier.")
-    st.stop()
+st.markdown('<div class="hero"><div class="eyebrow">MARKET SCANNER / SWEDEN</div><h1>BörsRadar</h1><div class="subtle">Svenska aktier · Kursfall · Bolagsnyheter</div></div>', unsafe_allow_html=True)
 
-st.markdown("""
-<div class="hero">
-  <div class="eyebrow">MARKET SCANNER / SWEDEN</div>
-  <h1 style="margin:5px 0 0 0;">BörsRadar</h1>
-  <p class="hero-sub">Hitta aktierna som faller mest — från senaste dygnet till ett helt år.</p>
-</div>
-""", unsafe_allow_html=True)
-
-# The built-in Streamlit sidebar is collapsible using the arrow in the top-left.
-with st.sidebar:
-    st.markdown("## FILTER")
-    st.caption("Begränsa vilka aktier som visas.")
-    search = st.text_input("Sök bolag eller ticker", placeholder="Ex. Volvo / VOLV")
-    markets = ["Alla"] + sorted(stocks["market"].dropna().unique().tolist())
-    market = st.selectbox("Marknadsplats", markets)
-
-    period_options = {
-        "Senaste 24 timmarna": "24h",
-        "Senaste 3 handelsdagarna": "3d",
-        "Senaste 5 handelsdagarna": "5d",
-        "1 vecka": "1w",
-        "1 månad": "1mo",
-        "3 månader": "3mo",
-        "6 månader": "6mo",
-        "1 år": "1y",
-    }
-    period_label = st.selectbox(
-        "Mät kursförändring över",
-        list(period_options.keys()),
-        index=0,
-    )
-    period = period_options[period_label]
-    min_drop = st.slider("Minsta nedgång (%)", 0, 50, 5)
-    only_falling = st.toggle("Visa bara aktier som gått ned", value=True)
-
-    st.divider()
-    st.markdown("## ANTECKNINGAR")
-    note_stock = st.selectbox("Välj aktie", stocks["name"].tolist(), key="note_stock")
-    note_ticker = stocks.loc[stocks["name"] == note_stock, "ticker"].iloc[0]
-    note_text = st.text_area(
-        "Skriv anteckning",
-        value=get_note(note_ticker),
-        height=190,
-        key=f"note_{note_ticker}",
-        placeholder="Skriv dina tankar om aktien här...",
-    )
-    if st.button("Spara anteckning", use_container_width=True):
-        save_note(note_ticker, note_text)
-        st.success("Anteckningen har sparats.")
-
-    st.markdown(
-        '<p class="section-note">Anteckningar sparas per aktie. '
-        'På Streamlit Cloud kan lokal datalagring återställas vid omstart.</p>',
-        unsafe_allow_html=True,
-    )
-
-# Apply filters to the stock universe.
-filtered_stocks = stocks.copy()
-if search:
-    filtered_stocks = filtered_stocks[
-        filtered_stocks["name"].str.contains(search, case=False, na=False)
-        | filtered_stocks["ticker"].str.contains(search, case=False, na=False)
-    ]
-if market != "Alla":
-    filtered_stocks = filtered_stocks[filtered_stocks["market"] == market]
-
-head_left, head_right = st.columns([1, 1])
-head_left.markdown(f'<p class="section-note">{len(filtered_stocks)} aktier i urvalet</p>',
-                   unsafe_allow_html=True)
-if head_right.button("↻  Uppdatera kurser", use_container_width=True):
-    st.cache_data.clear()
-
-with st.spinner("Hämtar senaste tillgängliga kurser..."):
-    snapshot = get_market_snapshot(filtered_stocks)
-
-if snapshot.empty:
-    st.warning("Kunde inte hämta några kurser. Kontrollera tickers i stocks.csv.")
-    st.stop()
-
-change_col = f"change_{period}"
-snapshot["crash"] = snapshot[change_col].notna() & (snapshot[change_col] <= -min_drop)
-view = snapshot.copy()
-if only_falling:
-    view = view[view[change_col] < 0]
-view = view.sort_values(change_col, ascending=True, na_position="last")
-
-valid_changes = snapshot[change_col].dropna()
-average_change = valid_changes.mean() if not valid_changes.empty else None
-worst = view.iloc[0] if not view.empty else None
-
-m1, m2, m3 = st.columns(3)
-m1.metric("Aktier med kursdata", len(snapshot))
-m2.metric("Nedgångar över gränsen", int(snapshot["crash"].sum()))
-m3.metric(
-    f"Snittförändring · {period_label}",
-    f"{average_change:+.2f}%" if average_change is not None else "—",
-)
-
-st.markdown(f"## Största kursfallen")
-st.markdown(f'<p class="section-note">Sorterat efter utveckling: {period_label.lower()}.</p>',
-            unsafe_allow_html=True)
-
-if view.empty:
-    st.info("Inga aktier matchar filtreringen.")
-else:
-    table = view[[
-        "name", "ticker", "market", "price",
-        "change_24h", "change_3d", "change_5d",
-        "change_1w", "change_1mo", "change_3mo",
-    ]].copy()
-    table.columns = [
-        "Bolag", "Ticker", "Lista", "Kurs (SEK)",
-        "24 h", "3 dagar", "5 dagar", "1 vecka", "1 månad", "3 månader",
-    ]
-    pct_cols = ["24 h", "3 dagar", "5 dagar", "1 vecka", "1 månad", "3 månader"]
-    st.dataframe(
-        table.style.format(
-            {"Kurs (SEK)": "{:.2f}", **{c: "{:+.2f}%" for c in pct_cols}},
-            na_rep="—",
-        ).map(
-            lambda value: "color: #ff657a; font-weight: 600"
-            if isinstance(value, (int, float)) and value < 0 else
-            ("color: #45f58a" if isinstance(value, (int, float)) and value > 0 else ""),
-            subset=pct_cols,
-        ),
-        use_container_width=True,
-        hide_index=True,
-    )
+st.markdown("### Sök svensk aktie")
+query = st.text_input("Bolagsnamn eller ticker", placeholder="Ex. Clas Ohlson, Volvo, Investor eller CLAS-B")
+search_results = pd.DataFrame(columns=["name", "ticker", "market"])
+if query.strip():
+    local = stocks[stocks.name.str.contains(query, case=False, na=False) | stocks.ticker.str.contains(query, case=False, na=False)]
+    try:
+        found = pd.concat([local, search_swedish_stocks(query)], ignore_index=True).drop_duplicates("ticker")
+    except Exception:
+        found = local
+    search_results = found.copy()
+    if found.empty:
+        st.info("Inga träffar. Prova ett annat namn eller ticker.")
+    else:
+        labels = [f"{r['name']} · {r['ticker']} · {r['market']}" for _, r in found.iterrows()]
+        chosen = found.iloc[labels.index(st.selectbox("Sökresultat", labels))]
+        qdf = pd.DataFrame([{"name":chosen["name"],"ticker":chosen["ticker"],"market":chosen["market"]}])
+        q = get_market_snapshot(qdf)
+        if not q.empty:
+            r = q.iloc[0]
+            x,y,z = st.columns(3)
+            x.metric("Senaste kurs", f"{r.price:.2f} SEK")
+            y.metric("24 timmar", f"{r.change_24h:+.2f}%" if pd.notna(r.change_24h) else "—")
+            z.metric("5 handelsdagar", f"{r.change_5d:+.2f}%" if pd.notna(r.change_5d) else "—")
+            h = get_price_history(r.ticker, "1mo")
+            if not h.empty:
+                fig = go.Figure(go.Scatter(x=h.Date,y=h.Close,mode="lines",line=dict(color="#42f58a",width=2)))
+                fig.update_layout(template="plotly_dark",paper_bgcolor="#070c12",plot_bgcolor="#070c12",font_color="#dce8e5",margin=dict(l=8,r=8,t=10,b=8),showlegend=False,yaxis_title="SEK")
+                st.plotly_chart(fig,use_container_width=True)
+            st.caption("Yahoo Finance-sökning kan sakna instrument. Kontrollera alltid ticker och aktieslag.")
 
 st.divider()
-st.markdown("## Aktiedetaljer")
-detail_names = view["name"].tolist() if not view.empty else snapshot["name"].tolist()
-chosen_name = st.selectbox("Välj aktie för graf", detail_names)
-chosen = snapshot[snapshot["name"] == chosen_name].iloc[0]
+with st.sidebar:
+    st.markdown("## FILTER")
+    markets = ["Alla"] + sorted(stocks.market.dropna().unique().tolist())
+    market = st.selectbox("Marknadsplats", markets)
+    periods = {"24 timmar":"24h","3 handelsdagar":"3d","5 handelsdagar":"5d","1 vecka":"1w","1 månad":"1mo","3 månader":"3mo","6 månader":"6mo","1 år":"1y"}
+    period_label = st.selectbox("Mätperiod", list(periods))
+    period = periods[period_label]
+    min_drop = st.slider("Minsta nedgång (%)",0,50,5)
+    only_down = st.toggle("Visa bara nedgångar",True)
+    st.divider()
+    st.markdown("## ANTECKNINGAR")
+    note_rows = pd.concat(
+        [stocks[["name","ticker"]], search_results[["name","ticker"]]],
+        ignore_index=True
+    ).drop_duplicates("ticker")
+    labels = [f"{r.name} · {r.ticker}" for r in note_rows.itertuples(index=False)]
+    selected_note = st.selectbox("Välj aktie",labels)
+    ticker = note_rows.iloc[labels.index(selected_note)].ticker
+    state_key = f"note_{ticker}"
+    if state_key not in st.session_state:
+        st.session_state[state_key] = get_note(ticker)
+    with st.form(f"note_form_{ticker}"):
+        st.text_area("Anteckning",key=state_key,height=190,placeholder="Skriv dina tankar, målkurser eller saker att bevaka...")
+        if st.form_submit_button("Spara anteckning",use_container_width=True):
+            save_note(ticker,st.session_state[state_key])
+            st.success("Anteckningen har sparats.")
+    st.caption("Anteckningar sparas per aktie. Streamlits lokala lagring kan återställas vid omstart.")
 
-left, right = st.columns([1, 2])
-with left:
-    st.markdown(f"### {chosen['name']}")
-    st.caption(chosen["ticker"])
-    st.metric("Senaste kurs", f"{chosen['price']:.2f} SEK")
-    selected_change = chosen[change_col]
-    st.metric(period_label, f"{selected_change:+.2f}%" if pd.notna(selected_change) else "—")
-    note = get_note(chosen["ticker"])
-    st.markdown("**Din anteckning**")
-    if note.strip():
-        st.code(note, language=None)
+if st.button("↻ Uppdatera kurser och nyheter"):
+    st.cache_data.clear()
+universe = stocks if market == "Alla" else stocks[stocks.market == market]
+with st.spinner("Hämtar kurser..."):
+    snap = get_market_snapshot(universe)
+st.markdown("## Största kursfallen")
+st.markdown(f'<div class="subtle">Sorterat efter {period_label.lower()}.</div>',unsafe_allow_html=True)
+if snap.empty:
+    st.warning("Kunde inte hämta kurser. Kontrollera tickers och anslutning.")
+else:
+    col = f"change_{period}"
+    snap["crash"] = snap[col].notna() & (snap[col] <= -min_drop)
+    view = snap[snap[col] < 0].copy() if only_down else snap.copy()
+    view = view.sort_values(col,ascending=True,na_position="last")
+    a,b,c = st.columns(3)
+    a.metric("Aktier med kursdata",len(snap))
+    b.metric(f"Nedgång minst {min_drop}%",int(snap.crash.sum()))
+    avg = snap[col].dropna().mean()
+    c.metric("Genomsnittlig förändring",f"{avg:+.2f}%" if pd.notna(avg) else "—")
+    if view.empty:
+        st.info("Inga aktier matchar filtret.")
     else:
-        st.caption("Ingen anteckning sparad.")
+        table = view[["name","ticker","market","price","change_24h","change_3d","change_5d","change_1w","change_1mo","change_3mo"]].copy()
+        table.columns = ["Bolag","Ticker","Lista","Kurs (SEK)","24 h","3 dagar","5 dagar","1 vecka","1 månad","3 månader"]
+        pct = ["24 h","3 dagar","5 dagar","1 vecka","1 månad","3 månader"]
+        st.dataframe(table.style.format({"Kurs (SEK)":"{:.2f}",**{p:"{:+.2f}%" for p in pct}},na_rep="—").map(
+            lambda v:"color:#ff667a;font-weight:600" if isinstance(v,(int,float)) and v<0 else ("color:#42f58a" if isinstance(v,(int,float)) and v>0 else ""),subset=pct),
+            use_container_width=True,hide_index=True)
+    details = view if not view.empty else snap
+    if not details.empty:
+        st.markdown("### Aktiekurs")
+        opts = [f"{r['name']} · {r['ticker']}" for _,r in details.iterrows()]
+        choice = st.selectbox("Välj aktie för graf",opts)
+        row = details.iloc[opts.index(choice)]
+        p1,p2 = st.columns(2)
+        p1.metric("Senaste kurs",f"{row.price:.2f} SEK")
+        v = row[col]
+        p2.metric(period_label,f"{v:+.2f}%" if pd.notna(v) else "—")
+        hist = get_price_history(row.ticker,"1y")
+        if not hist.empty:
+            fig = go.Figure(go.Scatter(x=hist.Date,y=hist.Close,mode="lines",line=dict(color="#42f58a",width=2),fill="tozeroy",fillcolor="rgba(66,245,138,.05)"))
+            fig.update_layout(template="plotly_dark",paper_bgcolor="#070c12",plot_bgcolor="#070c12",font_color="#dce8e5",margin=dict(l=8,r=8,t=10,b=8),showlegend=False,yaxis_title="SEK")
+            st.plotly_chart(fig,use_container_width=True)
 
-with right:
-    history = get_price_history(chosen["ticker"])
-    if history.empty:
-        st.info("Historisk graf är inte tillgänglig för den här aktien.")
-    else:
-        fig = go.Figure()
-        fig.add_trace(go.Scatter(
-            x=history["Date"], y=history["Close"],
-            mode="lines", name="Kurs",
-            line=dict(color="#45f58a", width=2),
-            fill="tozeroy", fillcolor="rgba(69,245,138,0.06)",
-        ))
-        fig.update_layout(
-            template="plotly_dark",
-            paper_bgcolor="#080d14",
-            plot_bgcolor="#080d14",
-            font=dict(color="#dce8e5"),
-            margin=dict(l=8, r=8, t=24, b=8),
-            xaxis_title=None,
-            yaxis_title="SEK",
-            showlegend=False,
-            hovermode="x unified",
-        )
-        fig.update_xaxes(showgrid=True, gridcolor="#1b2b39")
-        fig.update_yaxes(showgrid=True, gridcolor="#1b2b39")
-        st.plotly_chart(fig, use_container_width=True)
+st.divider()
+st.markdown("## Bolagsnyheter")
+st.markdown('<div class="subtle">Nyhetsurval via Google News RSS. Flödet cachelagras i 24 timmar, inte ett komplett officiellt börsmeddelandeflöde.</div>',unsafe_allow_html=True)
+news_mode = st.selectbox("Visa nyheter för",["Alla bevakade bolag","Clas Ohlson","Investor","Volvo","Sök bolag"])
+if news_mode == "Sök bolag":
+    company = st.text_input("Bolagsnamn att bevaka",placeholder="Ex. Hexagon")
+elif news_mode == "Clas Ohlson": company = "Clas Ohlson"
+elif news_mode == "Investor": company = "Investor AB"
+elif news_mode == "Volvo": company = "Volvo AB"
+else: company = ""
+with st.spinner("Hämtar nyheter..."):
+    news = get_company_news(company) if company.strip() else get_market_news()
+if news.empty:
+    st.info("Inga nyheter hittades.")
+else:
+    for item in news.head(30).itertuples(index=False):
+        date = item.published.strftime("%Y-%m-%d %H:%M") if pd.notna(item.published) else "Datum saknas"
+        st.markdown(f'<div class="news-card"><div class="news-date">{date} · {item.source}</div><b>{item.title}</b><br><a href="{item.link}" target="_blank" style="color:#42f58a">Öppna nyheten ↗</a></div>',unsafe_allow_html=True)
 
-st.caption(
-    "Datakälla: Yahoo Finance via yfinance. 24 h jämför senaste tillgängliga intradagskurs "
-    "med föregående stängningskurs. 3 och 5 dagar avser handelsdagar. Kurser kan vara "
-    "fördröjda och är inte garanterat realtid. Inte investeringsrådgivning."
-)
+st.caption("Kurser: Yahoo Finance via yfinance. 3 och 5 dagar är handelsdagar. 24 h använder intradagsdata där det finns. Nyheter: Google News RSS. Kurser kan vara fördröjda och täckning är inte garanterad. Inte investeringsrådgivning.")
 
