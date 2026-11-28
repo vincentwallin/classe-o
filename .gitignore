@@ -6,3 +6,4 @@ venv/
 .streamlit/secrets.toml
 notes.db
 .DS_Store
+
