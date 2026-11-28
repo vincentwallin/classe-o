@@ -1,43 +1,32 @@
-# BörsRadar – Swedish share price drops
+# vet_inte
 
-## Included files
-- `streamlit_app.py` – Streamlit interface and dashboard
-- `market_data.py` – downloads prices and calculates changes
-- `database.py` – saves notes in SQLite
-- `stocks.csv` – the stock universe used by the app
-- `requirements.txt` – Python dependencies
-- `.gitignore` – files Git should ignore
+Mörk Streamlit-dashboard för att hitta svenska aktier med störst kursfall.
 
-## Run locally
+## Filer
+- `streamlit_app.py` – gränssnitt, tabell, filter, graf och anteckningspanel
+- `market_data.py` – hämtar kurser och räknar kursförändringar
+- `database.py` – sparar anteckningar i SQLite
+- `stocks.csv` – aktielistan
+- `requirements.txt` – Python-beroenden
+
+## Starta lokalt
 ```bash
-python -m venv .venv
-# Windows:
-.venv\Scripts\activate
-# macOS/Linux:
-source .venv/bin/activate
 pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-## Add the full Aktiekampen universe
-Edit `stocks.csv`. Use one row per share:
-```csv
-name,ticker,market
-Company name,TICKER.ST,Main Market
-```
-Yahoo Finance commonly uses `.ST` for Stockholm listings. Verify the exact ticker
-on Yahoo Finance. The included CSV is only a starter list, not a verified complete
-Aktiekampen export. A complete list requires an official export or accessible API.
+## Kursperioder
+- 24 timmar: senaste tillgängliga intradagskurs jämförd med föregående stängningskurs
+- 3 och 5 dagar: handelsdagar, baserat på dagliga stängningskurser
+- 1 vecka, 1, 3 och 6 månader samt 1 år
 
-## Deploy using GitHub and Streamlit Community Cloud
-1. Create a GitHub repository and upload these files.
-2. In Streamlit Community Cloud, select the repository.
-3. Set `streamlit_app.py` as the main file and deploy.
+Yahoo Finance-data är inte garanterat realtid. Den inkluderade `stocks.csv` är en
+startlista med exempelbolag, inte en verifierad komplett lista över Aktiekampens aktier.
+Lägg till resterande bolag med korrekta Yahoo Finance-tickers.
 
-Notes are stored in `notes.db`. Local files on hosted Streamlit instances may not
-persist across restarts/redeploys; use an external database for durable notes.
+## GitHub / Streamlit Cloud
+Lägg samtliga filer i samma rotmapp i GitHub. Se till att filnamnen behåller
+ändelserna `.py`, `.csv` och `.txt`. Välj `streamlit_app.py` som huvudfil i Streamlit Cloud.
 
-## Data limitations
-Prices are fetched from Yahoo Finance through `yfinance`. This is not an official
-exchange feed and does not guarantee real-time prices. Licensed real-time data
-requires a market-data provider and the appropriate exchange permissions.
+SQLite-filen kan försvinna vid omstart eller omdeploy på Streamlit Cloud. För
+beständig anteckningslagring behöver appen kopplas till en extern databas.
